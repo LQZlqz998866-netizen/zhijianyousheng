@@ -53,10 +53,14 @@ let passing = false;     // 已经过关，防止重复触发
 let switching = false;   // 正在切关的短暂锁定
 let transcript = [];     // 本次进游戏后说过的问答，结算页原样回放
 
-// ── 动作词专用：一条 1.6 秒的掌心轨迹 + 平滑后的动作完成度
+// ── 动作词专用：一条最长的掌心轨迹 + 平滑后的动作完成度
 const trace = createTrace();
 let motionPct = 0;
 window.__trace = trace;      // 控制台可实时看轨迹，调阈值时用
+
+// 网址带 ?debug=1 时，游戏页会实时显示动作判定的中间量，方便按实测数字调阈值
+const DEBUG = /[?&]debug=1/.test(location.search);
+const debugEl = document.getElementById('trace-debug');
 
 // 进度和过关标记一起清掉
 function resetHold() {
@@ -960,18 +964,32 @@ function judgeStatic(feat, dt) {
   }
 }
 
-// ── 动作词：把最近 1.6 秒的轨迹交给 motion.js 算"做到几成"
-// 手型大致对（≥60 分）才认这份动作，否则挥得再漂亮也不算——不然"挥手"和
-// "擦桌子"在轨迹上没区别。做到 100% 直接过，不需要再稳住一秒。
+// ── 动作词：把最近一两秒的轨迹交给 motion.js 算"做到几成"
+// 挥手、拇指点头这两种，手型本身就是词的一部分（五指张开 / 只竖拇指），
+// 所以要求手型大致对；上抬、下压这两种词义全在移动上，手怎么摆都行，
+// 不再卡手型——不然"掌心朝下压"时手指一蜷就被判成没做。
 function judgeMotion(feat) {
   if (switching) return;
 
-  const gateOk = scoreOf(feat, currentGesture.finger) >= 60;
-  const { progress } = motionProgress(trace, currentGesture.motion);
+  const shapeMatters = currentGesture.motion === 'wave' || currentGesture.motion === 'nod';
+  const shapeScore = scoreOf(feat, currentGesture.finger);
+  const gateOk = !shapeMatters || shapeScore >= 55;
+
+  const m = motionProgress(trace, currentGesture.motion);
 
   // 动作是连续做出来的，跟得太慢会来不及点亮，所以新值权重给到 0.45
-  motionPct = motionPct * 0.55 + (gateOk ? progress : 0) * 0.45;
+  motionPct = motionPct * 0.55 + (gateOk ? m.progress : 0) * 0.45;
   BAR_EL.style.width = Math.round(motionPct * 100) + '%';
+
+  if (DEBUG) {
+    debugEl.hidden = false;
+    debugEl.textContent = '动作 ' + currentGesture.motion
+      + ' · 完成度 ' + Math.round(m.progress * 100) + '%'
+      + ' · 平滑后 ' + Math.round(motionPct * 100) + '%'
+      + ' · 净位移 ' + (m.detail || 0).toFixed(2) + ' 掌宽'
+      + (m.straight === undefined ? '' : ' · 直线 ' + m.straight.toFixed(2))
+      + (shapeMatters ? ' · 手型 ' + Math.round(shapeScore) : '');
+  }
 
   if (motionPct >= 0.97 && !passing) passStep();
 }

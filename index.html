@@ -183,6 +183,9 @@
       <p id="flash" aria-live="polite"></p>
       <p id="status">正在启动…</p>
 
+      <!-- 只有网址带 ?debug=1 才显示：动作判定的中间量，用来按真机数字调阈值 -->
+      <p id="trace-debug" hidden></p>
+
       <div class="stage">
         <video id="video" autoplay playsinline muted></video>
         <canvas id="canvas"></canvas>

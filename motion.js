@@ -18,7 +18,12 @@
  * 不是"任意手语"。
  */
 
-const KEEP_MS = 1600;      // 轨迹窗口：短了数不出两次摆，长了反应迟钝
+const KEEP_MS = 2600;      // 缓冲区最长留多久（够了就够，各动作再各取一段，见 WIN）
+
+// 每种动作实际参与计算的窗口长度：
+// 挥手/点头要"数次数"，窗口短一点响应快；
+// 上抬/下压可能是慢慢做的，窗口给长一点，否则动作还没做完就被截断
+const WIN = { wave: 1600, nod: 1600, down: 2400, up: 2400 };
 
 // 各种动作的判定阈值，单位都是「掌宽」——同一个动作离镜头远近都一样算
 // swings 数的是"单向挥动的次数"：左→右算 1 次，右→左又算 1 次。
@@ -26,8 +31,8 @@ const KEEP_MS = 1600;      // 轨迹窗口：短了数不出两次摆，长了�
 const NEED = {
   wave:  { amp: 0.85, swings: 3 },   // 挥手：左右摆，每次幅度 ≥ 0.85 掌宽
   nod:   { amp: 0.22, swings: 3 },   // 拇指点头：拇指上下点，幅度小很多
-  down:  { travel: 3.2 },            // 手往下压：净位移 ≥ 3.2 掌宽（约画面高度的 1/5）
-  up:    { travel: 3.2 },            // 手往上抬：净位移 ≥ 3.2 掌宽
+  down:  { travel: 2.0 },            // 手往下压：净位移 ≥ 2 掌宽（约画面高度的 1/6）
+  up:    { travel: 2.0 },            // 手往上抬：净位移 ≥ 2 掌宽
 };
 
 export function createTrace() {
@@ -159,6 +164,15 @@ function smooth3(vals) {
   return out;
 }
 
+// 取最近 ms 毫秒的轨迹（缓冲区留得长，各动作自己决定用多长）
+function recentSlice(trace, ms) {
+  const end = trace[trace.length - 1].t;
+  const cut = end - ms;
+  let start = 0;
+  while (start < trace.length && trace[start].t < cut) start++;
+  return trace.slice(start);
+}
+
 /**
  * 算当前动作完成到几成
  * @param {Array} trace 轨迹
@@ -170,33 +184,45 @@ export function motionProgress(trace, kind) {
   if (!trace || trace.length < 4) return empty;
 
   if (kind === 'wave') {
-    const xs = trace.map((p) => p.x / p.s);          // 掌宽做单位
+    const xs = recentSlice(trace, WIN.wave).map((p) => p.x / p.s);   // 掌宽做单位
     const n = countSwings(xs, NEED.wave.amp);
     return { progress: Math.min(1, n / NEED.wave.swings), swings: n, detail: n };
   }
 
   if (kind === 'nod') {
     // 拇指尖相对掌心的上下位置：手整体移动会被减掉，只留"拇指在点"
-    const ys = trace.map((p) => (p.ty - p.y) / p.s);
+    const ys = recentSlice(trace, WIN.nod).map((p) => (p.ty - p.y) / p.s);
     const n = countSwings(ys, NEED.nod.amp);
     return { progress: Math.min(1, n / NEED.nod.swings), swings: n, detail: n };
   }
 
   if (kind === 'down' || kind === 'up') {
-    const ys = smooth3(trace.map((p) => p.y / p.s));
+    const slice = recentSlice(trace, WIN[kind]);
+    if (slice.length < 6) return empty;
+
+    // 尺子取窗口里「最大的那只手掌」，不取逐帧的。
+    // 掌心朝下压的时候，手掌在图里的投影会明显变短——用逐帧尺子等于
+    // 要求人在压下去以后还得再多走一截，越做越不可能过。
+    const scale = Math.max(...slice.map((p) => p.s)) || 1e-6;
+    const ys = smooth3(slice.map((p) => p.y / scale));
     const t = travel(ys, kind);
-    if (!t || t.span < 1e-6 || t.net <= 0) return empty;
+    if (t.span < 1e-6) return empty;
 
-    // 末位必须停在终点那一端，防止"压到一半又抬回"被算成压完
+    const lastPoint = slice[slice.length - 1];
+
+    // ① 整只手往下移：净位移够，末位停在终点端，而且是"一路移下去"
     const atEnd = kind === 'down' ? t.hi - t.last : t.last - t.lo;
-    const tidy = atEnd <= t.span * 0.3;
-
-    // 还得是"一路压下去"：来回抖的路程很长、净位移却很小，这种不算
+    const tidy = atEnd <= t.span * 0.45;
     const straight = t.path > 1e-6 ? t.net / t.path : 0;
+    let progress = 0;
+    if (tidy && straight >= 0.4) progress = Math.min(1, Math.max(0, t.net) / NEED[kind].travel);
 
-    const need = NEED[kind].travel;
-    const progress = tidy && straight >= 0.55 ? Math.min(1, t.net / need) : 0;
-    return { progress, swings: 0, detail: t.net };
+    // ② 手腕下压（手心越压越看不见掌面）：真机上很多人是"转手腕"而不是"整只手移"，
+    //    这一路只认掌心在往下走一点点 + 手掌投影明显变小，两条都满足才算。
+    const shrink = Math.max(0, (scale - lastPoint.s) / scale) / 0.42;
+    if (t.net >= 0.2) progress = Math.max(progress, Math.min(1, shrink));
+
+    return { progress, swings: 0, detail: t.net, straight, scale, shrink };
   }
 
   return empty;

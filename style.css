@@ -858,6 +858,15 @@ body {
 #flash { min-height: 26px; margin: 8px 0 0; font-size: 16px; color: var(--ok); }
 #status { min-height: 20px; margin: 2px 0 12px; font-size: 13px; color: var(--muted); }
 
+/* 调试行：只在 ?debug=1 时露出，用等宽数字方便看数值变化 */
+#trace-debug {
+  margin: -6px 0 12px;
+  font-size: 11.5px;
+  color: var(--accent-deep);
+  font-variant-numeric: tabular-nums;
+}
+#trace-debug[hidden] { display: none; }
+
 /* 摄像头画面：深色卡片浮在米白页面上 */
 .stage {
   position: relative;
