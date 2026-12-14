@@ -3,43 +3,200 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>指尖有声</title>
+  <title>指尖有声 · 用手语敲开无声世界的门</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F3A34'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23D2762F'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>指尖有声</h1>
-  <button id="btn-mute" type="button" aria-label="静音开关">🔊</button>
-  <div id="levelbar">
-    <span id="level-title">第一关</span>
-    <span id="level-dots"></span>
-  </div>
-  <div id="task">
-    <span id="task-name">比出：一（伸食指）</span>
-    <b id="score">0%</b>
-  </div>
-  <div id="holdbar"><em></em></div>
-  <p id="flash"></p>
-  <p id="status">正在启动…</p>
-  <div class="stage">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="canvas"></canvas>
-    <div id="hud"></div>
-    <div id="overlay">
-      <div class="overlay-box">
-        <span class="ov-spin"></span>
-        <p id="overlay-text">正在打开摄像头…</p>
-        <p id="overlay-hint"></p>
+
+  <!-- ① 欢迎页 -->
+  <section class="view" data-view="welcome">
+
+    <section class="hero">
+      <div class="hero__photo" role="img"
+           aria-label="一位女性在浅色墙前用手语比出手势"></div>
+      <div class="hero__veil" aria-hidden="true"></div>
+      <div class="hero__inner">
+        <p class="hero__eyebrow">指尖有声 · 手语学习</p>
+        <h1 class="hero__title">用手语<br>敲开无声世界的门</h1>
+        <p class="hero__desc">对着摄像头比出手势，它就变成一句话。三关九个手势，五分钟学会第一句。</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="#/profile">开始学习</a>
+          <a class="btn btn--ghost" href="#why">为什么做这个</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+
+      <section class="why" id="why" aria-labelledby="why-title">
+        <div class="why__photo" role="img"
+             aria-label="两个人面对面对着手语交流"></div>
+        <div class="why__body">
+          <h2 class="why__title" id="why-title">为什么做这个</h2>
+          <p class="why__text">一位听障朋友在医院挂号，护士喊了三遍名字，他一直安静地站在队伍里。</p>
+          <p class="why__source">数据来源：中国残联、国务院新闻办白皮书</p>
+        </div>
+      </section>
+
+      <section class="facts" aria-label="听障群体相关数据">
+        <ul class="fact-grid">
+          <li class="fact"><b>8500万</b><span>我国残疾人总数</span></li>
+          <li class="fact"><b>2780万</b><span>其中听障群体</span></li>
+          <li class="fact"><b>不足1万</b><span>持证专业手语翻译</span></li>
+        </ul>
+      </section>
+
+      <footer class="foot">
+        本作品为教学演示，手语动作经简化处理，完整手语含双手配合与运动轨迹。<br>
+        图片素材来自 Pexels
+      </footer>
+    </div>
+  </section>
+
+  <!-- ② 学习档案页 -->
+  <section class="view" data-view="profile">
+    <div class="wrap prep-wrap">
+
+      <!-- 上半屏：左图 + 右表单，和首屏同一套版式语言 -->
+      <div class="prep">
+        <div class="prep__photo" role="img"
+             aria-label="一位女性在浅色墙前用手语比出手势"></div>
+
+        <div class="prep__body">
+          <p class="prep__eyebrow">学习档案</p>
+          <h2 class="page-title">先认识一下你</h2>
+          <p class="page-sub">三关九个手势。学完会告诉你，你到底学会了几个。</p>
+
+          <p class="resume" id="resume-line" hidden></p>
+
+          <div class="field">
+            <label for="nickname">怎么称呼你</label>
+            <input id="nickname" name="nickname" type="text" maxlength="12"
+                   autocomplete="nickname" placeholder="留空就叫「学习者」">
+            <p class="hint">最多 12 个字，可以不填</p>
+          </div>
+
+          <fieldset class="field">
+            <legend>你的身份</legend>
+            <div class="pills" id="role-pills">
+              <button type="button" class="pill" data-role="学习者" aria-pressed="true">学习者</button>
+              <button type="button" class="pill" data-role="听障朋友" aria-pressed="false">听障朋友</button>
+              <button type="button" class="pill" data-role="志愿者" aria-pressed="false">志愿者</button>
+              <button type="button" class="pill" data-role="老师" aria-pressed="false">老师</button>
+            </div>
+            <p class="role-note" id="role-note"></p>
+          </fieldset>
+
+          <div class="cta-row cta-left">
+            <button class="btn btn-primary" type="button" id="btn-start">进入第一关</button>
+            <button class="btn btn-link" type="button" id="btn-skip">先不填，直接开始</button>
+          </div>
+
+          <details class="privacy">
+            <summary>档案存在哪里？</summary>
+            <p>只存在这台设备的浏览器里（localStorage），换设备不会同步，也不会上传服务器。
+              清理浏览器数据会一起清掉，重来一次即可。</p>
+          </details>
+        </div>
+      </div>
+
+      <!-- 今天要学什么：三关预览，填完表才知道自己要干什么 -->
+      <section class="learning" aria-labelledby="learning-title">
+        <h3 class="sec-title" id="learning-title">今天要学的九个手势</h3>
+        <ol class="lv-list" id="lv-list"></ol>
+      </section>
+
+      <!-- 开始前检查：把"进游戏才发现手出框"提前拦掉 -->
+      <section class="check" aria-labelledby="check-title">
+        <h3 class="sec-title" id="check-title">开始前，先看一眼镜头</h3>
+        <div class="check__grid">
+          <div class="check__win">
+            <video id="preview" playsinline muted autoplay
+                   aria-label="摄像头预览画面，用于检查手是否在画面内"></video>
+            <span class="check__frame" aria-hidden="true"></span>
+          </div>
+          <ul class="check__list" id="check-list">
+            <li data-check="cam" data-state="wait"><i aria-hidden="true"></i><span>摄像头已打开</span><em>正在检查…</em></li>
+            <li data-check="light" data-state="wait"><i aria-hidden="true"></i><span>光线够亮</span><em>正在检查…</em></li>
+            <li data-check="hand" data-state="wait"><i aria-hidden="true"></i><span>能在画面里看到你的手</span><em>正在检查…</em></li>
+          </ul>
+        </div>
+        <p class="check__note" id="check-note">把一只手放进虚线框里试试。检查没过也可以直接开始。<button type="button" class="btn-link btn-recheck" id="btn-recheck" hidden>重新检查</button></p>
+      </section>
+
+    </div>
+  </section>
+
+  <!-- ③ 游戏页 -->
+  <section class="view" data-view="game">
+    <div class="wrap">
+      <div class="game-top">
+        <p id="greeting">你好，学习者</p>
+        <button id="btn-mute" type="button" aria-label="声音已开启，点击静音" aria-pressed="false">
+          <svg class="ico ico-on" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+            <path d="M4 9.5v5h3.6L12 18V6L7.6 9.5H4z" fill="currentColor"/>
+            <path d="M15.4 9.2a4 4 0 0 1 0 5.6M17.8 6.8a7.4 7.4 0 0 1 0 10.4"
+                  fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <svg class="ico ico-off" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+            <path d="M4 9.5v5h3.6L12 18V6L7.6 9.5H4z" fill="currentColor"/>
+            <path d="M16.2 9.8l5 4.4M21.2 9.8l-5 4.4"
+                  fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="levelbar">
+        <span id="level-title">第一关</span>
+        <span id="level-dots"></span>
+      </div>
+
+      <div class="tip" id="tip" hidden>
+        <b>你知道吗</b><span id="tip-text"></span>
+      </div>
+
+      <div id="task">
+        <span id="task-name">比出：一（伸食指）</span>
+        <b id="score">0%</b>
+      </div>
+      <div id="holdbar"><em></em></div>
+      <p id="flash" aria-live="polite"></p>
+      <p id="status">正在启动…</p>
+
+      <div class="stage">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+        <div id="hud"></div>
+        <div id="overlay">
+          <div class="overlay-box">
+            <span class="ov-spin"></span>
+            <p id="overlay-text">正在打开摄像头…</p>
+            <p id="overlay-hint"></p>
+          </div>
+        </div>
+      </div>
+
+      <p class="note">教学简化版：当前识别手型级动作，完整手语含双手配合与运动轨迹。</p>
+    </div>
+  </section>
+
+  <!-- ④ 结算页 -->
+  <section class="view" data-view="finish" id="finish">
+    <div class="wrap">
+      <div class="card finish-card">
+        <p class="finish-eyebrow">学习小结</p>
+        <h2 id="finish-title">你已学会 3 个手势</h2>
+        <p id="finish-sub">这足够完成一次挂号、问路这样的简单对话。</p>
+        <p id="finish-extra" class="hint"></p>
+        <div class="finish-actions">
+          <a href="#" id="link-assoc">了解本地聋人协会</a>
+          <button id="btn-restart" type="button">再练一遍</button>
+        </div>
       </div>
     </div>
-  </div>
-  <div id="finish" hidden>
-    <div class="finish-card">
-      <h2 id="finish-title">全部通关</h2>
-      <p id="finish-sub"></p>
-      <button id="btn-restart">再来一次</button>
-    </div>
-  </div>
-  <p class="note">教学简化版：当前识别手型级动作，完整手语含双手配合与运动轨迹。</p>
+  </section>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>

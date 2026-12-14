@@ -1,10 +1,13 @@
 /**
- * 关卡定义 + 进度存档
+ * 关卡定义
  *
  * 一关三个词，按 id 从 GESTURES 里取，保证"关卡里的词"和"能识别的手势"
  * 永远是同一份数据，不会出现关卡写了个识别不了的手势。
+ *
+ * 进度读写不在这里实现，全部转调 storage.js，避免两份 localStorage 逻辑打架。
  */
 import { GESTURES } from './gestures.js';
+import { loadProgress as loadProgressRaw, saveProgress as saveProgressRaw } from './storage.js';
 
 const byId = new Map(GESTURES.map((g) => [g.id, g]));
 
@@ -21,54 +24,34 @@ export const LEVELS = [
   {
     id: 'L1',
     title: '第一关 · 数字 1~3',
+    tip: '听障朋友问路时，最先比划的往往是数字',
     gestures: [pick('one', 'L1'), pick('two', 'L1'), pick('three', 'L1')],
   },
   {
     id: 'L2',
     title: '第二关 · 数字 4~5',
+    tip: '医院挂号窗口，是手语沟通最紧张的地方',
     gestures: [pick('four', 'L2'), pick('five', 'L2'), pick('thumbup', 'L2')],
   },
   {
     id: 'L3',
     title: '第三关 · 综合',
+    tip: '一句简单的手语，能省掉对方十分钟的比划',
     gestures: [pick('fist', 'L3'), pick('one', 'L3'), pick('five', 'L3')],
   },
 ];
 
-// ── 进度存档：{ unlocked: 已解锁到第几关, cleared: { 关卡id: true } }
-const KEY = 'zhiyinyousheng.progress';
-
-const defaultProgress = () => ({ unlocked: 1, cleared: {} });
-
+// ── 进度存档：真正读写交给 storage.js，这里只补一个"最多几关"的上限
 /**
- * 读存档。读不到、解析失败、无痕模式抛错，一律退化成"从第一关开始"。
  * @returns {{unlocked: number, cleared: Object}}
  */
 export function loadProgress() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return defaultProgress();
-
-    const saved = JSON.parse(raw);
-    if (!saved || typeof saved !== 'object') return defaultProgress();
-
-    // 存档可能是旧版本或被手改过，越界就夹回合法范围
-    const unlocked = Math.min(Math.max(1, Number(saved.unlocked) || 1), LEVELS.length);
-    const cleared = saved.cleared && typeof saved.cleared === 'object' ? saved.cleared : {};
-    return { unlocked, cleared };
-  } catch (err) {
-    return defaultProgress();     // 隐私模式禁用 localStorage 就走这里
-  }
+  return loadProgressRaw(LEVELS.length);
 }
 
 /**
- * 写存档。存不进去也没什么大不了，绝不能让游戏卡死。
  * @param {{unlocked: number, cleared: Object}} progress
  */
 export function saveProgress(progress) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(progress));
-  } catch (err) {
-    // 配额满 / 被禁用：本次照常玩，只是下次打开要重新开始
-  }
+  saveProgressRaw(progress);
 }

@@ -1,20 +1,765 @@
+/* ============================================================
+   指尖有声 · 温暖公益主题
+   米白底 + 墨绿文字 + 暖橙强调；深色只留给摄像头画面。
+   规则：正文文字对比度 ≥ 4.5:1，暖橙 --accent 只做描边和装饰，
+        需要当文字用时换 --accent-deep。
+   ============================================================ */
+
+:root {
+  --bg: #FBF7F2;
+  --ink: #1F3A34;
+  --accent: #D2762F;        /* 暖橙，对米白底 3.1:1，够做焦点环和描边 */
+  --accent-deep: #AE521F;   /* 橙色当文字用的深版，对浅底 4.5:1 以上 */
+  --card: #FFFFFF;
+  --muted: #5F6E68;         /* 次要文字，对米白底 5.0:1 */
+  --line: rgba(31, 58, 52, .12);
+  --radius: 20px;
+
+  --ok: #1F7A55;            /* 通过 / 已完成 */
+  --bad: #B4453C;           /* 没做到位 */
+
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+  --sans: system-ui, "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, Consolas, "Courier New", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
 body {
   margin: 0;
-  padding: 24px 16px;
-  font-family: system-ui, "Microsoft YaHei", sans-serif;
-  background: #111;
-  color: #eee;
+  padding: 32px 16px 48px;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.7;
+  background: var(--bg);
+  color: var(--ink);
   text-align: center;
-  overscroll-behavior: none;   /* 手机上下拉的时候别把整页弹起来 */
+  overscroll-behavior: none;      /* 手机上下拉别把整页弹起来 */
+  overflow-x: hidden;             /* 首屏是全宽出血，兜住任何横向溢出 */
+  -webkit-text-size-adjust: 100%;
 }
-h1 { font-size: 24px; letter-spacing: 4px; margin: 8px 0 4px; }
-#status { color: #9fe6b8; font-size: 14px; min-height: 20px; }
-.stage { margin-top: 16px; position: relative; display: inline-block; }
-#video, #canvas {
-  width: 640px;
-  max-width: 100%;
-  border-radius: 12px;
+
+.wrap { max-width: 720px; margin: 0 auto; }
+
+/* 欢迎页是落地页版式：全宽首屏 + 更宽的内容栏，别困在 720 里 */
+.view[data-view="welcome"] .wrap { max-width: 1000px; }
+
+/* ── 四屏切换：只切显示，不重载页面 ── */
+.view { display: none; }
+.view.active { display: block; animation: fade-in .28s ease both; }
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── 键盘焦点：全站统一，必须看得见 ── */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ── 按钮三件套 ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 15px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s;
+}
+.btn-primary { background: var(--ink); color: #FBF7F2; }
+.btn-primary:hover { background: #2A4C45; }
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent-deep); }
+.btn-link {
+  min-height: 44px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.btn-link:hover { color: var(--ink); }
+
+/* 首屏用的 BEM 版本：实底暖橙 / 虚线文字链接 */
+.btn--primary {
+  padding: 14px 30px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-deep);   /* deep 版才压得住白字：4.97:1 */
+  color: #FFF9F4;
+}
+.btn--primary:hover { background: #8F4419; }
+
+.btn--ghost {
+  padding: 14px 0 6px;
+  border: 0;
+  border-bottom: 1px dashed var(--accent);
+  border-radius: 0;
+  background: none;
+  color: var(--accent-deep);
+}
+.btn--ghost:hover {
+  border-bottom-color: var(--accent-deep);
+  color: var(--ink);
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin: 0 0 40px;
+}
+.cta-left { justify-content: flex-start; margin: 0; }
+
+/* ── 卡片：只用 1px 描边，层次靠底色差，不用阴影 ── */
+.card {
+  padding: 30px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+}
+
+/* ============================================================
+   欢迎页 · 首屏
+   左图右文：照片贴左边缘，右侧用米白渐变把图收掉，文字落在干净区。
+   渐变用三个停靠点而不是统一透明度压图，否则照片会发脏。
+   ============================================================ */
+.hero {
+  --bleed-x: 16px;                 /* 与 body 左右 padding 对齐，用来做全宽出血 */
+  --bleed-y: 32px;                 /* 与 body 顶部 padding 对齐 */
+  position: relative;
+  display: flex;
+  justify-content: flex-end;       /* 文字块靠右，形成左右分栏 */
+  min-height: min(86vh, 720px);
+  margin: calc(-1 * var(--bleed-y)) calc(-1 * var(--bleed-x)) 0;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* 照片占左侧 56%，贴左边缘，纵向铺满 */
+.hero__photo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56%;
+  height: 100%;
+  /* 这张原图本身就从下巴以上裁掉了。直接用 cover 会在顶边露出一截嘴，
+     看起来像"头被切了"；改成底对齐 + 放大到 128% 高，把人脸整块推出画面，
+     只剩手和肩，读起来就是一张刻意的手部特写。 */
+  background: url("./assets/hero-hands.jpg") 42% 100% / auto 128% no-repeat;
+}
+
+/* 遮罩：右半张图渐变到米白，让文字区干净 */
+.hero__veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    rgba(251, 247, 242, 0)    0%,
+    rgba(251, 247, 242, .30) 30%,
+    rgba(251, 247, 242, .84) 46%,
+    #FBF7F2                  58%,
+    #FBF7F2                 100%);
+}
+
+/* 文字整体靠右，形成左右分栏 */
+.hero__inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;         /* 内容在整块高度里垂直居中 */
+  width: 100%;
+  max-width: 600px;
+  padding: clamp(48px, 9vh, 104px) clamp(20px, 5vw, 56px);
+  text-align: left;
+}
+
+/* 小标签：左侧一条 24px 橙色短线，不用竖排不用图标 */
+.hero__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+  font-size: 12px;
+  letter-spacing: .14em;
+  color: var(--ink);
+}
+.hero__eyebrow::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.hero__title {
+  margin: 0 0 22px;
+  font-family: var(--serif);
+  font-size: clamp(34px, 5vw, 56px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.hero__desc {
+  max-width: 26em;
+  margin: 0 0 34px;
+  font-size: 18px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 26px;
+}
+
+/* ============================================================
+   欢迎页 · 正文区
+   ============================================================ */
+.view[data-view="welcome"] .wrap { text-align: left; }
+
+/* 「为什么做这个」：左图右文，和首屏呼应 */
+.why {
+  display: grid;
+  grid-template-columns: 44% 1fr;
+  gap: 40px;
+  align-items: center;
+  margin: 72px 0 64px;
+  scroll-margin-top: 24px;         /* 锚点滚过来别贴屏幕顶边 */
+}
+.why__photo {
+  width: 100%;
+  height: 320px;
+  border-radius: var(--radius);
+  background: url("./assets/scene-conversation.jpg") center / cover no-repeat;
+}
+.why__title {
+  margin: 0 0 16px;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.why__text {
+  margin: 0 0 18px;
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--ink);
+}
+.why__source {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 数字区：三列 + 竖分隔线，不用卡片盒子 */
+.facts { margin: 0 0 56px; }
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fact {
+  padding: 2px 24px;
+  border-left: 1px solid var(--line);
+}
+.fact:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.fact b {
   display: block;
+  font-family: var(--serif);
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.fact span {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.foot {
+  margin: 0;
+  padding: 26px 0 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+/* ============================================================
+   学习档案页
+   ============================================================ */
+.page-title {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 22px;
+  color: var(--ink);
+}
+.page-sub { margin: 0 0 24px; font-size: 13.5px; color: var(--muted); }
+
+.field { margin: 0 0 22px; padding: 0; border: 0; }
+.field > label,
+.field > legend {
+  display: block;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+#nickname {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #FDFCFA;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+}
+#nickname::placeholder { color: #7C8B85; }
+#nickname:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(210, 118, 47, .22);
+}
+.hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #FDFCFA;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s;
+}
+.pill:hover { border-color: var(--accent); }
+.pill[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FBF7F2;
+}
+
+/* 身份说明：选完给一句话，让这个选择有后果，不是装饰 */
+.role-note {
+  min-height: 20px;
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+/* 档案页要落到 1000px，和欢迎页一致 */
+.prep-wrap { max-width: 1000px; text-align: left; }
+
+/* 左图右文：和首屏同一套版式，竖版裁图 */
+.prep {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: clamp(24px, 4vw, 52px);
+  align-items: center;
+  margin: 8px 0 clamp(40px, 6vh, 64px);
+}
+.prep__photo {
+  min-height: 460px;
+  height: 100%;
+  border-radius: var(--radius);
+  /* 同样底对齐放大，人脸的裁切沿用首屏的处理 */
+  background: url("./assets/hero-hands.jpg") 45% 100% / auto 132% no-repeat;
+}
+.prep__body { padding: 8px 0; }
+.prep__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 12px;
+  letter-spacing: .14em;
+  color: var(--ink);
+}
+.prep__eyebrow::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 2px;
+  background: var(--accent);
+}
+
+/* 「继续上次」：有存档才出现，别给新用户看一条空提醒 */
+.resume {
+  display: inline-block;
+  margin: 0 0 20px;
+  padding: 8px 14px;
+  border: 1px solid rgba(210, 118, 47, .38);
+  border-radius: 12px;
+  background: #FDF3E9;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.resume[hidden] { display: none; }
+
+.privacy { margin: 18px 0 0; }
+.privacy summary {
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.privacy summary::-webkit-details-marker { display: none; }
+.privacy summary::before {
+  content: "＋";
+  display: inline-block;
+  width: 1.2em;
+  color: var(--accent-deep);
+}
+.privacy[open] summary::before { content: "－"; }
+.privacy p {
+  margin: 10px 0 0;
+  padding-left: 1.2em;
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+/* ── 小节标题 ── */
+.sec-title {
+  margin: 0 0 20px;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ── 三关预览 ── */
+.learning { margin: 0 0 clamp(40px, 6vh, 64px); }
+.lv-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lv {
+  padding: 18px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.lv__no {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+.lv__words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.lv__words span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.lv__state { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* 已通过：底色和符号一起变，不只靠颜色 */
+.lv--done { border-color: rgba(31, 122, 85, .30); background: #F3F8F5; }
+.lv--done .lv__words span { border-color: rgba(31, 122, 85, .35); }
+.lv--done .lv__state { color: var(--ok); }
+.lv--done .lv__state::before { content: "✓ "; }
+/* 正在学：橙色描边 */
+.lv--now { border-color: var(--accent); }
+.lv--now .lv__state { color: var(--accent-deep); }
+.lv--now .lv__state::before { content: "→ "; }
+
+/* ── 开始前检查 ── */
+.check { margin: 0 0 8px; }
+.check__grid {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: clamp(20px, 3vw, 36px);
+  align-items: center;
+}
+.check__win {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  background: #14201D;
+  overflow: hidden;
+}
+#preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);      /* 镜面预览，抬手往左动才对 */
+}
+.check__frame {
+  position: absolute;
+  inset: 16% 18%;
+  border: 1px dashed rgba(255, 255, 255, .38);
+  border-radius: 12px;
+  pointer-events: none;
+}
+.check__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.check__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink);
+}
+.check__list li:last-child { border-bottom: 0; }
+.check__list i {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+  color: transparent;
+}
+.check__list em {
+  margin-left: auto;
+  font-size: 12px;
+  font-style: normal;
+  color: var(--muted);
+}
+/* 三态：ok 绿底带 ✓，fail 红字，wait 灰字 */
+.check__list li[data-state="ok"] i {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.check__list li[data-state="ok"] i::before { content: "✓"; }
+.check__list li[data-state="ok"] em { color: var(--ok); }
+.check__list li[data-state="fail"] i {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.check__list li[data-state="fail"] i::before { content: "!"; }
+.check__list li[data-state="fail"] em { color: var(--bad); }
+.check__note { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+/* 检查失败时的重试入口：做得像链接，不像按钮，别抢主按钮的注意力 */
+.btn-recheck {
+  min-height: 0;
+  padding: 0 4px;
+  font-size: 12.5px;
+  color: var(--accent-deep);
+}
+.btn-recheck[hidden] { display: none; }
+
+/* ============================================================
+   游戏页
+   ============================================================ */
+.game-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+#greeting {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  color: var(--ink);
+}
+#btn-mute {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+#btn-mute:hover { border-color: var(--accent); }
+/* 图标两态靠 aria-pressed 切，不写 emoji */
+#btn-mute .ico { display: block; }
+#btn-mute .ico-off { display: none; }
+#btn-mute[aria-pressed="true"] .ico-on { display: none; }
+#btn-mute[aria-pressed="true"] .ico-off { display: block; }
+
+/* 关卡条：关名 + 每个词一个点（过了的点里带 ✓，不只靠颜色） */
+#levelbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+#level-dots { display: inline-flex; align-items: center; gap: 6px; }
+#level-dots span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 1;
+  color: transparent;
+  transition: background .2s, color .2s, border-color .2s;
+}
+#level-dots span.done {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+#level-dots span.now { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(210, 118, 47, .30); }
+
+/* 「你知道吗」小卡：进关淡入，3 秒后淡出 */
+.tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  max-width: 520px;
+  margin: 0 auto 14px;
+  padding: 10px 16px;
+  border: 1px solid rgba(210, 118, 47, .38);
+  border-radius: 14px;
+  background: #FDF3E9;
+  font-size: 13px;
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity .35s ease, transform .35s ease;
+}
+.tip.in { opacity: 1; transform: none; }
+.tip[hidden] { display: none; }   /* display:flex 会盖掉 hidden，必须补 */
+.tip b { font-family: var(--serif); font-weight: 600; color: var(--accent-deep); }
+
+#task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0 6px;
+}
+#task-name {
+  font-family: var(--serif);
+  font-size: 18px;
+  letter-spacing: 1px;
+  color: var(--ink);
+}
+#score {
+  font-family: var(--mono);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+#holdbar {
+  width: 320px;
+  max-width: 86%;
+  height: 8px;
+  margin: 10px auto 0;
+  border-radius: 999px;
+  background: rgba(31, 58, 52, .10);
+  overflow: hidden;
+}
+#holdbar em {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #F2B27C);
+  transition: width .05s linear;
+}
+
+#flash { min-height: 26px; margin: 8px 0 0; font-size: 16px; color: var(--ok); }
+#status { min-height: 20px; margin: 2px 0 12px; font-size: 13px; color: var(--muted); }
+
+/* 摄像头画面：深色卡片浮在米白页面上 */
+.stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 220px;      /* 还没出画时留个高度，遮罩才有地方放 */
+  border-radius: var(--radius);
+  background: #14201D;
+  box-shadow: 0 14px 34px rgba(31, 58, 52, .14);
+  overflow: hidden;
+}
+#video, #canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
 }
 #video { background: #000; transform: scaleX(-1); }
 #canvas {
@@ -32,9 +777,9 @@ h1 { font-size: 24px; letter-spacing: 4px; margin: 8px 0 4px; }
   bottom: 10px;
   min-width: 134px;
   padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(12, 14, 16, 0.62);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 12px;
+  background: rgba(12, 20, 18, .78);
   backdrop-filter: blur(6px);
   font-size: 12px;
   line-height: 1.6;
@@ -42,146 +787,37 @@ h1 { font-size: 24px; letter-spacing: 4px; margin: 8px 0 4px; }
   pointer-events: none;
 }
 .hud-row { display: flex; align-items: center; gap: 6px; }
-.hud-k { width: 26px; color: #8a9a94; }
+.hud-k { width: 26px; color: #B9C8C2; }
 .hud-v {
   width: 44px;
-  color: #6d7c77;
-  font-family: ui-monospace, Consolas, monospace;
+  color: #93A49D;
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  transition: color 0.1s;
+  transition: color .1s;
 }
-.hud-v.on { color: #4be1a0; }
+.hud-v.on { color: #7FE3B4; }
 
 /* 这根手指偏离目标了：标红并带 ↑/↓ 提示该往哪边改 */
-.hud-row.off .hud-v { color: #ff8a8a; }
-.hud-row.off .hud-bar em { background: #ff8a8a; }
+.hud-row.off .hud-v { color: #FFB4A8; }
+.hud-row.off .hud-bar em { background: #FFB4A8; }
 .hud-bar {
   display: block;
   width: 54px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, .16);
   overflow: hidden;
 }
 .hud-bar em {
   display: block;
   width: 0;
   height: 100%;
-  background: #4be1a0;
-  transition: width 0.08s linear;
+  background: #7FE3B4;
+  transition: width .08s linear;
 }
-
-/* ── 任务提示区：顶部「比出：X」+ 实时匹配度 ── */
-#task {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 12px;
-  margin: 4px 0 6px;
-}
-#task-name { color: #9fe6b8; font-size: 16px; letter-spacing: 1px; }
-#score {
-  color: #ffd166;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── 过关进度条：稳住手势时涨满，松手回落 ── */
-#holdbar {
-  width: 320px;
-  max-width: 86%;
-  height: 8px;
-  margin: 10px auto 0;
-  border-radius: 4px;
-  background: #23282b;
-  overflow: hidden;
-}
-#holdbar em {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: 4px;
-  background: linear-gradient(90deg, #4be1a0, #9fe6b8);
-  transition: width 0.05s linear;
-}
-
-/* ── 过关提示 ── */
-#flash {
-  min-height: 26px;
-  margin: 6px 0 0;
-  font-size: 18px;
-  color: #9fe6b8;
-}
-
-/* ── 关卡信息条：关名 + 本关每个词一个圆点 ── */
-#levelbar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 8px;
-  font-size: 14px;
-  color: #8a9a94;
-}
-#level-dots { display: inline-flex; align-items: center; gap: 6px; }
-#level-dots span {
-  display: block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-  transition: background 0.2s;
-}
-#level-dots span.done { background: #4be1a0; }
-#level-dots span.now { box-shadow: 0 0 0 3px rgba(75, 225, 160, 0.22); }
-
-/* ── 通关浮层 ── */
-#finish {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.72);
-}
-/* display:flex 会盖掉 hidden 的默认样式，必须显式补一条 */
-#finish[hidden] { display: none; }
-
-.finish-card {
-  max-width: 360px;
-  padding: 32px;
-  border-radius: 16px;
-  background: #161a1c;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  text-align: center;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
-}
-.finish-card h2 { margin: 0 0 10px; font-size: 22px; color: #9fe6b8; }
-.finish-card p { margin: 0 0 22px; font-size: 14px; color: #8a9a94; line-height: 1.7; }
-
-#btn-restart {
-  padding: 9px 22px;
-  border: 1px solid #4be1a0;
-  border-radius: 8px;
-  background: transparent;
-  color: #4be1a0;
-  font-size: 15px;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-#btn-restart:hover { background: #4be1a0; color: #0f1113; }
-
-.note { margin-top: 16px; font-size: 12px; color: #5c6a64; }
 
 /* ── 加载 / 报错遮罩：盖在画面中间，不接收点击，不挡手势 ── */
-.stage { min-height: 220px; }   /* 摄像头还没出画时留个高度，遮罩才有地方放 */
-
 #overlay {
   position: absolute;
   inset: 0;
@@ -189,25 +825,25 @@ h1 { font-size: 24px; letter-spacing: 4px; margin: 8px 0 4px; }
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
-  background: rgba(10, 12, 14, 0.74);
+  border-radius: var(--radius);
+  background: rgba(10, 20, 18, .82);
   backdrop-filter: blur(2px);
   pointer-events: none;          /* 关键：绝不拦截指针 */
   opacity: 1;
-  transition: opacity 0.28s ease;
+  transition: opacity .28s ease;
 }
 #overlay.hide { opacity: 0; }
 #overlay[hidden] { display: none; }   /* display:flex 会盖掉 hidden，必须补 */
 
 .overlay-box { padding: 0 20px; text-align: center; }
-#overlay-text { margin: 12px 0 0; font-size: 15px; color: #e8f2ec; }
+#overlay-text { margin: 12px 0 0; font-size: 15px; color: #F2F7F4; }
 #overlay-hint {
   margin: 8px 0 0;
   max-width: 420px;
   font-size: 13px;
   line-height: 1.8;
-  color: #8a9a94;
-  white-space: pre-line;         /* 引导里用 \n 换行，别再拼 innerHTML */
+  color: #B9C8C2;
+  white-space: pre-line;         /* 引导里用 \n 换行，不拼 innerHTML */
 }
 
 /* 三个小点绕着转，纯 CSS，不占带宽 */
@@ -216,8 +852,8 @@ h1 { font-size: 24px; letter-spacing: 4px; margin: 8px 0 4px; }
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #4be1a0;
-  box-shadow: 14px 0 0 -2px rgba(75, 225, 160, 0.45), -14px 0 0 -2px rgba(75, 225, 160, 0.45);
+  background: #F2B27C;
+  box-shadow: 14px 0 0 -2px rgba(242, 178, 124, .45), -14px 0 0 -2px rgba(242, 178, 124, .45);
   animation: ov-spin 1s linear infinite;
 }
 @keyframes ov-spin { to { transform: rotate(360deg); } }
@@ -225,36 +861,171 @@ h1 { font-size: 24px; letter-spacing: 4px; margin: 8px 0 4px; }
 /* 报错时停掉转圈，把注意力给文字 */
 #overlay.error .ov-spin { display: none; }
 
-/* ── 静音开关：右上角，固定不动 ── */
-#btn-mute {
-  position: fixed;
-  top: 12px;
-  right: 12px;
-  z-index: 20;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 50%;
-  background: rgba(18, 22, 24, 0.72);
-  color: #cfd8d3;
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: border-color 0.15s;
+.note { margin: 18px 0 0; font-size: 12px; color: var(--muted); }
+
+/* ============================================================
+   结算页
+   ============================================================ */
+.finish-card { padding: 40px 28px; text-align: center; }
+.finish-eyebrow {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--muted);
 }
-#btn-mute:hover { border-color: #4be1a0; }
+#finish-title {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: 26px;
+  color: var(--ink);
+}
+#finish-sub { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
+#finish-extra { margin: 0 0 28px; font-size: 13px; color: var(--muted); }
+.finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+#link-assoc {
+  color: var(--accent-deep);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#btn-restart {
+  min-height: 46px;
+  padding: 0 26px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: #FBF7F2;
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background .18s;
+}
+#btn-restart:hover { background: #2A4C45; }
 
-/* ── 手机竖屏：画面铺满宽度，所有浮层缩到不溢出 ── */
-@media (max-width: 640px) {
-  body { padding: 10px 0; }
-
-  #video, #canvas {
-    width: 100vw;
-    border-radius: 0;
+/* ============================================================
+   中等宽度（769–1199）：照片收窄、渐变提前
+   这一段是必需的：800px 左右若仍按 56% 照片 + 58% 才全白的渐变，
+   文字左边缘会落到照片还很清晰的位置上，字就糊在手上了。
+   ============================================================ */
+@media (max-width: 1199px) and (min-width: 769px) {
+  .hero__photo { width: 50%; }
+  .hero__veil {
+    background: linear-gradient(90deg,
+      rgba(251, 247, 242, 0)    0%,
+      rgba(251, 247, 242, .34) 26%,
+      rgba(251, 247, 242, .86) 40%,
+      #FBF7F2                  52%,
+      #FBF7F2                 100%);
   }
-  #overlay { border-radius: 0; }
+  .hero__inner {
+    width: 50%;
+    max-width: none;
+    padding: clamp(40px, 7vh, 80px) clamp(20px, 3.5vw, 40px);
+  }
+}
+
+/* ============================================================
+   平板 / 手机：照片变顶部横幅，渐变从上往下收进米白
+   ============================================================ */
+@media (max-width: 768px) {
+  .hero {
+    flex-direction: column;
+    justify-content: flex-start;
+    min-height: auto;
+  }
+  .hero__photo {
+    position: relative;
+    width: 100%;
+    height: 46vh;
+  }
+  .hero__veil {
+    /* 竖排时只盖住照片那一条，否则渐变按整个 hero 高度算，
+       照片底部才到 48%，根本遮不住，会留一条硬边 */
+    bottom: auto;
+    height: 46vh;
+    background: linear-gradient(180deg,
+      rgba(251, 247, 242, 0)   0%,
+      rgba(251, 247, 242, .20) 42%,
+      #FBF7F2                  92%);
+  }
+  .hero__inner {
+    width: 100%;
+    max-width: none;
+    padding: 32px 20px 40px;
+  }
+  .hero__desc { font-size: 16px; }
+  .hero__actions { gap: 12px 20px; }
+
+  .why {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    margin: 36px 0 44px;
+  }
+  .why__photo { height: 200px; }
+  .fact { padding: 2px 16px; }
+  .fact b { font-size: 32px; }
+}
+
+/* ============================================================
+   手机竖屏：四个视图一起适配
+   ============================================================ */
+@media (max-width: 640px) {
+  body { padding: 18px 12px 32px; }
+
+  /* 首屏出血量跟着 body padding 走 */
+  .hero { --bleed-x: 12px; --bleed-y: 18px; }
+
+  .hero__actions { flex-direction: column; align-items: flex-start; }
+  .hero__actions .btn { width: auto; }
+
+  .cta-row { flex-direction: column; margin-bottom: 30px; }
+  .cta-left { margin: 0; }
+  .btn { width: 100%; }
+
+  /* 数字区在窄屏改成一行一个，分隔线从竖的换成横的 */
+  .fact-grid { grid-template-columns: 1fr; }
+  .fact {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .fact:first-child { padding-top: 0; border-top: 0; }
+  .fact b { font-size: 26px; }
+  .fact span { margin-top: 0; }
+
+  .card { padding: 22px 16px; }
+  .page-title { font-size: 20px; }
+
+  /* 档案页：图和检查窗都改成上下排，横排会把表单挤成一条 */
+  .prep { grid-template-columns: 1fr; gap: 22px; margin-bottom: 36px; }
+  .prep__photo { height: 210px; min-height: 0; background-size: auto 150%; }
+  .prep__body { padding: 0; }
+  .sec-title { font-size: 18px; margin-bottom: 14px; }
+  .lv-list { grid-template-columns: 1fr; gap: 10px; }
+  .lv { padding: 14px 16px; }
+  .lv__no { margin-bottom: 8px; }
+  .lv__words { margin-bottom: 8px; }
+  .check__grid { grid-template-columns: 1fr; gap: 18px; }
+  .check__win { aspect-ratio: 3 / 2; }
+  .check__list li { font-size: 13.5px; }
+
+  .game-top { margin-bottom: 10px; }
+  #greeting { font-size: 15px; }
+  #task-name { font-size: 15px; }
+  #score { font-size: 22px; }
+  #holdbar { width: 80vw; }
+
+  .stage, #video, #canvas, #overlay { border-radius: 16px; }
 
   #hud {
     right: 6px;
@@ -268,21 +1039,30 @@ h1 { font-size: 24px; letter-spacing: 4px; margin: 8px 0 4px; }
   .hud-v { width: 36px; font-size: 10px; }
   .hud-bar { width: 40px; height: 3px; }
 
-  #task { flex-wrap: wrap; gap: 8px; padding: 0 10px; }
-  #task-name { font-size: 14px; }
-  #score { font-size: 20px; }
-
-  #holdbar { width: 80vw; }
-
-  .note {
-    padding: 0 12px;
-    font-size: 11px;
-    overflow-wrap: anywhere;
-  }
-
-  #btn-mute { top: 8px; right: 8px; width: 32px; height: 32px; font-size: 14px; }
-
   #overlay-text { font-size: 14px; }
   #overlay-hint { font-size: 12px; }
-  .finish-card { margin: 0 16px; padding: 24px; }
+
+  .note, .foot, .source { font-size: 11px; overflow-wrap: anywhere; }
+
+  #finish-title { font-size: 22px; }
+  .finish-card { padding: 28px 18px; }
+  .finish-actions { flex-direction: column; gap: 14px; }
+  #btn-restart { width: 100%; }
+}
+
+/* ============================================================
+   减弱动效：系统开了"减少动态效果"就别转、别淡
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .view.active { animation: none; }
+  .ov-spin { animation: none; }
+  .tip { transition: none; }
+  #holdbar em, .hud-bar em, #overlay { transition: none; }
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
