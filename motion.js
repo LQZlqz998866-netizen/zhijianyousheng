@@ -31,8 +31,8 @@ const WIN = { wave: 1600, nod: 1600, down: 2400, up: 2400 };
 const NEED = {
   wave:  { amp: 0.85, swings: 3 },   // 挥手：左右摆，每次幅度 ≥ 0.85 掌宽
   nod:   { amp: 0.22, swings: 3 },   // 拇指点头：拇指上下点，幅度小很多
-  down:  { travel: 2.0 },            // 手往下压：净位移 ≥ 2 掌宽（约画面高度的 1/6）
-  up:    { travel: 2.0 },            // 手往上抬：净位移 ≥ 2 掌宽
+  down:  { travel: 2.8 },            // 手往下压：净位移 ≥ 2.8 掌宽（约画面高度的 1/4）
+  up:    { travel: 2.8 },            // 手往上抬：净位移 ≥ 2.8 掌宽
 };
 
 export function createTrace() {
@@ -215,12 +215,17 @@ export function motionProgress(trace, kind) {
     const tidy = atEnd <= t.span * 0.45;
     const straight = t.path > 1e-6 ? t.net / t.path : 0;
     let progress = 0;
-    if (tidy && straight >= 0.4) progress = Math.min(1, Math.max(0, t.net) / NEED[kind].travel);
+    if (tidy && straight >= 0.5) progress = Math.min(1, Math.max(0, t.net) / NEED[kind].travel);
 
-    // ② 手腕下压（手心越压越看不见掌面）：真机上很多人是"转手腕"而不是"整只手移"，
-    //    这一路只认掌心在往下走一点点 + 手掌投影明显变小，两条都满足才算。
-    const shrink = Math.max(0, (scale - lastPoint.s) / scale) / 0.42;
-    if (t.net >= 0.2) progress = Math.max(progress, Math.min(1, shrink));
+    // ② 手腕下压（手心越压越看不见掌面）：真机上很多人是"转手腕"而不是"整只手移"。
+    //    这一路必须同时满足两条，否则手往镜头方向一挪、手掌投影一变小就会误判：
+    //    掌心确实往下走了 0.6 掌宽以上 + 手掌投影缩小 55% 以上（约等于掌心转到背对镜头）。
+    //    只给"下压"用，上抬不靠这一条。
+    let shrink = 0;
+    if (kind === 'down') {
+      shrink = Math.max(0, (scale - lastPoint.s) / scale) / 0.55;
+      if (t.net >= 0.6) progress = Math.max(progress, Math.min(1, shrink));
+    }
 
     return { progress, swings: 0, detail: t.net, straight, scale, shrink };
   }

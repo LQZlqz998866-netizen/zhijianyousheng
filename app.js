@@ -58,6 +58,10 @@ const trace = createTrace();
 let motionPct = 0;
 window.__trace = trace;      // 控制台可实时看轨迹，调阈值时用
 
+// 到位后要保持多久才算"真的做出来了"（只按一帧算，手一动就过）
+const DWELL_MS = 300;
+let motionHold = 0;
+
 // 网址带 ?debug=1 时，游戏页会实时显示动作判定的中间量，方便按实测数字调阈值
 const DEBUG = /[?&]debug=1/.test(location.search);
 const debugEl = document.getElementById('trace-debug');
@@ -66,6 +70,7 @@ const debugEl = document.getElementById('trace-debug');
 function resetHold() {
   holdMs = 0;
   motionPct = 0;
+  motionHold = 0;
   resetTrace(trace);
   BAR_EL.style.width = '0%';
   passing = false;
@@ -924,7 +929,7 @@ function loop() {
       scoreEl.textContent = Math.round(scoreSmooth) + '%';
 
       if (currentGesture.motion) {
-        judgeMotion(feat);      // 动作词：手型只当入场资格，过不过关看动作
+        judgeMotion(feat, dt);  // 动作词：手型只当入场资格，过不过关看动作
       } else {
         judgeStatic(feat, dt);  // 静态词：稳住 1 秒才算过
       }
@@ -968,7 +973,10 @@ function judgeStatic(feat, dt) {
 // 挥手、拇指点头这两种，手型本身就是词的一部分（五指张开 / 只竖拇指），
 // 所以要求手型大致对；上抬、下压这两种词义全在移动上，手怎么摆都行，
 // 不再卡手型——不然"掌心朝下压"时手指一蜷就被判成没做。
-function judgeMotion(feat) {
+//
+// 另外要求"到位以后保持 300ms"（DWELL_MS）：
+// 只按某一帧算，手一动就过；保持一下才像"真的把这个动作做出来了"。
+function judgeMotion(feat, dt) {
   if (switching) return;
 
   const shapeMatters = currentGesture.motion === 'wave' || currentGesture.motion === 'nod';
@@ -976,10 +984,15 @@ function judgeMotion(feat) {
   const gateOk = !shapeMatters || shapeScore >= 55;
 
   const m = motionProgress(trace, currentGesture.motion);
+  const reached = gateOk ? m.progress : 0;
 
-  // 动作是连续做出来的，跟得太慢会来不及点亮，所以新值权重给到 0.45
-  motionPct = motionPct * 0.55 + (gateOk ? m.progress : 0) * 0.45;
+  // 动作是连续做出来的，跟得太慢会来不及点亮，所以新值权重给到 0.4
+  motionPct = motionPct * 0.6 + reached * 0.4;
   BAR_EL.style.width = Math.round(motionPct * 100) + '%';
+
+  // 到位了才开始计"保持时间"，一掉下来就按 3 倍速扣回去
+  if (reached >= 0.92) motionHold += dt;
+  else motionHold = Math.max(0, motionHold - dt * 3);
 
   if (DEBUG) {
     debugEl.hidden = false;
@@ -988,10 +1001,11 @@ function judgeMotion(feat) {
       + ' · 平滑后 ' + Math.round(motionPct * 100) + '%'
       + ' · 净位移 ' + (m.detail || 0).toFixed(2) + ' 掌宽'
       + (m.straight === undefined ? '' : ' · 直线 ' + m.straight.toFixed(2))
+      + ' · 保持 ' + Math.round(motionHold) + 'ms'
       + (shapeMatters ? ' · 手型 ' + Math.round(shapeScore) : '');
   }
 
-  if (motionPct >= 0.97 && !passing) passStep();
+  if (motionHold >= DWELL_MS && !passing) passStep();
 }
 
 // 一轮过掉：亮提示、记对话、900ms 后切下一轮或结算
