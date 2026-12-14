@@ -738,6 +738,59 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── 对方在问什么：一句引文，把孤立的手势放回对话里 ── */
+#dialog {
+  max-width: 520px;
+  margin: 14px auto 10px;
+  text-align: left;
+}
+.dlg__who {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: .14em;
+  color: var(--muted);
+}
+.dlg__ask {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--accent);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+/* ── 整句进度：三个回答依次点亮，比完就是一段完整的话 ── */
+#sent-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.sent {
+  padding: 3px 11px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  transition: background .2s, border-color .2s, color .2s;
+}
+.sent.done {
+  border-style: solid;
+  border-color: rgba(31, 122, 85, .35);
+  background: rgba(31, 122, 85, .09);
+  color: var(--ok);
+}
+.sent.done::before { content: "✓ "; }
+.sent.now {
+  border-style: solid;
+  border-color: var(--accent);
+  background: #FDF3E9;
+  color: var(--accent-deep);
+}
+
 #holdbar {
   width: 320px;
   max-width: 86%;
@@ -896,6 +949,34 @@ body {
 }
 #finish-sub { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
 #finish-extra { margin: 0 0 28px; font-size: 13px; color: var(--muted); }
+
+/* 对话回放：把比出来的话原样念回来，这是"学了一段话"的证据 */
+.replay {
+  max-width: 470px;
+  margin: 0 auto 26px;
+  text-align: left;
+}
+.replay__cap {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: .14em;
+  color: var(--muted);
+}
+.replay__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.replay__row:last-child { border-bottom: 0; }
+.replay__ask { color: var(--muted); }
+.replay__ask::after { content: "→"; margin-left: 7px; color: var(--accent); }
+.replay__say { font-weight: 600; color: var(--ink); }
 .finish-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1039,6 +1120,14 @@ body {
   #task-name { font-size: 15px; }
   #score { font-size: 22px; }
   #holdbar { width: 80vw; }
+
+  /* 窄屏：护士那句问话和整句进度都收一点，别把摄像头挤下去 */
+  #dialog { margin: 10px 0 8px; }
+  .dlg__ask { font-size: 15.5px; padding-left: 11px; }
+  .sent { padding: 2px 9px; font-size: 12px; }
+
+  .replay { margin-bottom: 20px; }
+  .replay__row { font-size: 13px; padding: 9px 0; }
 
   .stage, #video, #canvas, #overlay { border-radius: 16px; }
 

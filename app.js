@@ -33,6 +33,13 @@ const scoreEl = document.getElementById('score');
 const taskNameEl = document.getElementById('task-name');
 const levelTitleEl = document.getElementById('level-title');
 const levelDotsEl = document.getElementById('level-dots');
+const dlgAskEl = document.getElementById('dlg-ask');
+const sentLineEl = document.getElementById('sent-line');
+
+// 这一关的问答步骤（每关三轮）
+function stepsOf(index) {
+  return LEVELS[index].steps;
+}
 
 // ── 过关判定：手势要稳住 1 秒才算过
 const HOLD_MS = 1000;                   // 需要稳定保持多久
@@ -43,6 +50,7 @@ let holdMs = 0;          // 已稳定保持的毫秒
 let lastFrameTs = 0;     // 上一帧时间戳，用来算帧间隔
 let passing = false;     // 已经过关，防止重复触发
 let switching = false;   // 正在切关的短暂锁定
+let transcript = [];     // 本次进游戏后说过的问答，结算页原样回放
 
 // 进度和过关标记一起清掉
 function resetHold() {
@@ -107,32 +115,50 @@ function playPassSound() {
   }
 }
 
-// 顶部关卡条：关名 + 本关每个词一个小圆点
+// 顶部关卡条：关名 + 本关每轮一个小圆点
 function refreshLevelUI() {
   const level = LEVELS[levelIndex];
   levelTitleEl.textContent = level.title;
 
-  levelDotsEl.innerHTML = '';                 // 每关词数不同，整体重建最省事
-  level.gestures.forEach((g, i) => {
+  levelDotsEl.innerHTML = '';                 // 每关轮数可能不同，整体重建最省事
+  stepsOf(levelIndex).forEach((step, i) => {
     const dot = document.createElement('span');
-    const done = i < wordIndex;               // 这一关里已经过的词
+    const done = i < wordIndex;               // 这一关里已经答完的
     if (done) {
       dot.classList.add('done');
       dot.textContent = '✓';                  // 不只靠颜色区分，给个符号
     }
-    if (i === wordIndex) dot.classList.add('now');   // 正在比的那个
+    if (i === wordIndex) dot.classList.add('now');   // 正在答的那一轮
     levelDotsEl.appendChild(dot);
   });
 }
 
-// 切到第 level 关的第 wordIdx 个词：刷新显示，分数/进度/提示一起归零
+// 整句进度条：三个回答依次点亮，比完就是一段完整的话
+function paintSentence() {
+  sentLineEl.innerHTML = '';
+  stepsOf(levelIndex).forEach((step, i) => {
+    const cell = document.createElement('span');
+    cell.className = 'sent';
+    if (i < wordIndex) cell.classList.add('done');
+    if (i === wordIndex) cell.classList.add('now');
+    // 没答出来的先显示问号，别提前把答案念给用户
+    cell.textContent = i <= wordIndex ? step.say : '？';
+    sentLineEl.appendChild(cell);
+  });
+}
+
+// 切到第 level 关的第 wordIdx 轮：刷新显示，分数/进度/提示一起归零
 function setTarget(level, wordIdx) {
   levelIndex = level;
   wordIndex = wordIdx;
-  currentGesture = LEVELS[levelIndex].gestures[wordIndex];
 
+  const step = stepsOf(levelIndex)[wordIndex];
+  currentGesture = step.gesture;
+
+  dlgAskEl.textContent = step.ask;
   taskNameEl.textContent = '比出：' + currentGesture.name;
   refreshLevelUI();
+  paintSentence();
 
   scoreSmooth = 0;
   scoreEl.textContent = '0%';
@@ -170,7 +196,7 @@ document.addEventListener('keydown', (e) => {
   if (switching) return;         // 过关过场中不响应，否则会一下子跳过两关
   // 借这次用户动作把音频解锁，否则第一次通过可能没声音
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  const count = LEVELS[levelIndex].gestures.length;
+  const count = stepsOf(levelIndex).length;
   setTarget(levelIndex, (wordIndex + 1) % count);
 });
 
@@ -274,10 +300,6 @@ rolePillsEl.addEventListener('click', (e) => {
 });
 
 // ── 三关预览：让用户进游戏前就知道"今天要学什么"
-function shortName(name) {
-  return name.split('（')[0];        // "一（伸食指）" → "一"
-}
-
 function renderLevels() {
   const p = loadProgress();
   lvListEl.innerHTML = '';
@@ -299,9 +321,9 @@ function renderLevels() {
 
     const words = document.createElement('p');
     words.className = 'lv__words';
-    level.gestures.forEach((g) => {
+    level.steps.forEach((step) => {
       const chip = document.createElement('span');
-      chip.textContent = shortName(g.name);
+      chip.textContent = step.say;           // 直接显示"三号窗口"，比显示"三"更像在说话
       words.appendChild(chip);
     });
 
@@ -325,12 +347,14 @@ function enterProfile() {
 function paintResume() {
   const p = loadProgress();
   const learned = countLearned(p);
+  const sentences = countSentences(p);
   const allDone = LEVELS.every((level) => p.cleared[level.id]);
   const currentLevel = Math.min(p.unlocked, LEVELS.length);
 
   if (learned > 0 || p.unlocked > 1) {
     resumeEl.hidden = false;
-    resumeEl.textContent = '你上次停在第 ' + currentLevel + ' 关 · 已学会 ' + learned + ' 个手势';
+    resumeEl.textContent = '你上次停在第 ' + currentLevel + ' 关 · 已学会 ' + learned + ' 个手势'
+      + (sentences ? '，能说完 ' + sentences + ' 段对话' : '');
   } else {
     resumeEl.hidden = true;
   }
@@ -540,6 +564,8 @@ function enterGame() {
   const saved = loadProfile();
   greetingEl.textContent = '你好，' + (saved && saved.nickname ? saved.nickname : '学习者');
 
+  transcript = [];                 // 每次进游戏重新记这一次说了什么
+
   if (skipLevelSync) {
     skipLevelSync = false;       // 手动指定的关卡，照它显示
   } else if (progress.cleared[LEVELS[levelIndex].id]) {
@@ -561,9 +587,14 @@ function enterGame() {
 function countLearned(p) {
   const seen = new Set();
   LEVELS.forEach((level) => {
-    if (p.cleared[level.id]) level.gestures.forEach((g) => seen.add(g.id));
+    if (p.cleared[level.id]) level.steps.forEach((s) => seen.add(s.gesture.id));
   });
   return seen.size;
+}
+
+// 已通关几关 = 已经能完整说出几段对话
+function countSentences(p) {
+  return LEVELS.filter((level) => p.cleared[level.id]).length;
 }
 
 function learnedCount() {
@@ -572,7 +603,9 @@ function learnedCount() {
 
   // 直接打开 #/finish 时没存档，就按当前关卡算
   const seen = new Set();
-  LEVELS.slice(0, levelIndex + 1).forEach((level) => level.gestures.forEach((g) => seen.add(g.id)));
+  LEVELS.slice(0, levelIndex + 1).forEach((level) => {
+    level.steps.forEach((s) => seen.add(s.gesture.id));
+  });
   return seen.size;
 }
 
@@ -585,6 +618,42 @@ function renderFinish() {
     ? '三关全部通过。可以挑一关再练一遍，也可以去了解一下身边的聋人协会。'
     : '已解锁下一关：' + LEVELS[levelIndex + 1].title;
   document.getElementById('btn-restart').textContent = isLast ? '再练一遍' : '进入下一关';
+
+  renderTranscript();
+}
+
+// 把这几个手势拼成的话念回来：一问一答才是"说了一段话"
+function renderTranscript() {
+  const box = document.getElementById('finish-replay');
+  box.innerHTML = '';
+
+  if (!transcript.length) {        // 直接打开 #/finish，没有可回放的内容
+    box.hidden = true;
+    return;
+  }
+
+  const cap = document.createElement('p');
+  cap.className = 'replay__cap';
+  cap.textContent = '这一关你说出来的话';
+  box.appendChild(cap);
+
+  transcript.forEach((line) => {
+    const row = document.createElement('p');
+    row.className = 'replay__row';
+
+    const ask = document.createElement('span');
+    ask.className = 'replay__ask';
+    ask.textContent = line.ask;
+
+    const say = document.createElement('span');
+    say.className = 'replay__say';
+    say.textContent = line.say;
+
+    row.append(ask, say);
+    box.appendChild(row);
+  });
+
+  box.hidden = false;
 }
 
 // 欢迎页"为什么做这个"用的是原生锚点 <a href="#why">，
@@ -838,11 +907,16 @@ function loop() {
           showFlash('通过 ✓ ' + currentGesture.name, true);
           playPassSound();
           BAR_EL.style.width = '100%';     // 定格在满格上给人一点反馈
+
+          // 记下这一轮问答，结算页要把整段对话回放出来
+          const step = stepsOf(levelIndex)[wordIndex];
+          transcript.push({ ask: step.ask, say: step.say });
+
           switching = true;                // 锁住，这 900ms 内不许再触发
           setTimeout(() => {
             switching = false;
-            // 本关还有词就切下一个，没有就结算这一关
-            if (wordIndex + 1 < LEVELS[levelIndex].gestures.length) {
+            // 这一关还有问答就切下一轮，没有就结算这一关
+            if (wordIndex + 1 < stepsOf(levelIndex).length) {
               setTarget(levelIndex, wordIndex + 1);
             } else {
               finishLevel();

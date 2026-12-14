@@ -155,6 +155,15 @@
         <span id="level-dots"></span>
       </div>
 
+      <!-- 对方在问什么：没有这一句，用户就不知道自己比的三个手势在说什么 -->
+      <div id="dialog">
+        <p class="dlg__who" id="dlg-who">护士</p>
+        <p class="dlg__ask" id="dlg-ask">您挂的是几号窗口？</p>
+      </div>
+
+      <!-- 整句进度条：三个回答依次点亮，比完就是一段完整的话 -->
+      <div id="sent-line" aria-hidden="true"></div>
+
       <div class="tip" id="tip" hidden>
         <b>你知道吗</b><span id="tip-text"></span>
       </div>
@@ -192,6 +201,9 @@
         <h2 id="finish-title">你已学会 3 个手势</h2>
         <p id="finish-sub">这足够完成一次挂号、问路这样的简单对话。</p>
         <p id="finish-extra" class="hint"></p>
+
+        <!-- 对话回放：把这几个手势拼成的话原样念回来 -->
+        <div class="replay" id="finish-replay" hidden></div>
         <div class="finish-actions">
           <a href="#" id="link-assoc">了解本地聋人协会</a>
           <button id="btn-restart" type="button">再练一遍</button>
