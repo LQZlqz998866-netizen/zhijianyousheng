@@ -19,7 +19,7 @@
       <div class="hero__inner">
         <p class="hero__eyebrow">指尖有声 · 手语学习</p>
         <h1 class="hero__title">用手语<br>敲开无声世界的门</h1>
-        <p class="hero__desc">对着摄像头比出手势，它就变成一句话。三关九个手势，五分钟学会第一句。</p>
+        <p class="hero__desc">对着摄像头比出手势，它就变成一句话。四个门诊场景、十一个手势，五分钟学会第一句。</p>
         <div class="hero__actions">
           <a class="btn btn--primary" href="#/profile">开始学习</a>
           <a class="btn btn--ghost" href="#why">为什么做这个</a>
@@ -69,7 +69,7 @@
         <div class="prep__body">
           <p class="prep__eyebrow">学习档案</p>
           <h2 class="page-title">先认识一下你</h2>
-          <p class="page-sub">三关九个手势。学完会告诉你，你到底学会了几个。</p>
+          <p class="page-sub">四关，十一个手势。学完会告诉你，你到底学会了几个。</p>
 
           <p class="resume" id="resume-line" hidden></p>
 
@@ -104,9 +104,9 @@
         </div>
       </div>
 
-      <!-- 今天要学什么：三关预览，填完表才知道自己要干什么 -->
+      <!-- 今天要学什么：关卡预览，填完表才知道自己要干什么 -->
       <section class="learning" aria-labelledby="learning-title">
-        <h3 class="sec-title" id="learning-title">今天要学的九个手势</h3>
+        <h3 class="sec-title" id="learning-title">今天要学的十一个手势</h3>
         <ol class="lv-list" id="lv-list"></ol>
       </section>
 
@@ -172,6 +172,13 @@
         <span id="task-name">比出：一（伸食指）</span>
         <b id="score">0%</b>
       </div>
+
+      <!-- 动作词专用提示：静态手型图教不了"怎么动"，只能写字+一个动起来的箭头 -->
+      <div id="motion-hint" hidden>
+        <span class="mh__arrow" id="mh-arrow" aria-hidden="true">↔</span>
+        <span id="mh-text">五指张开，左右摆动两下</span>
+      </div>
+
       <div id="holdbar"><em></em></div>
       <p id="flash" aria-live="polite"></p>
       <p id="status">正在启动…</p>
@@ -189,7 +196,7 @@
         </div>
       </div>
 
-      <p class="note">教学简化版：当前识别手型级动作，完整手语含双手配合与运动轨迹。</p>
+      <p class="note">教学简化版：能认 7 种手型和 4 个动作（挥手、拇指点头、上抬、下压），完整手语还含双手配合、手腕转向与语法顺序。</p>
     </div>
   </section>
 
@@ -198,7 +205,7 @@
     <div class="wrap">
       <div class="card finish-card">
         <p class="finish-eyebrow">学习小结</p>
-        <h2 id="finish-title">你已学会 3 个手势</h2>
+        <h2 id="finish-title">这一关过了</h2>
         <p id="finish-sub">这足够完成一次挂号、问路这样的简单对话。</p>
         <p id="finish-extra" class="hint"></p>
 

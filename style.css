@@ -475,7 +475,7 @@ body {
   color: var(--ink);
 }
 
-/* ── 三关预览 ── */
+/* ── 关卡预览 ── */
 .learning { margin: 0 0 clamp(40px, 6vh, 64px); }
 .lv-list {
   display: grid;
@@ -789,6 +789,52 @@ body {
   border-color: var(--accent);
   background: #FDF3E9;
   color: var(--accent-deep);
+}
+
+/* ── 动作词提示：手型图教不了"怎么动"，这里写清楚 + 一个会动的箭头 ── */
+#motion-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 520px;
+  margin: 2px auto 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #FDF7F1;
+  font-size: 13px;
+  color: var(--ink);
+}
+#motion-hint[hidden] { display: none; }
+
+.mh__arrow {
+  font-size: 17px;
+  line-height: 1;
+  color: var(--accent-deep);
+}
+#motion-hint[data-motion="wave"] .mh__arrow { animation: mh-x 1.1s ease-in-out infinite; }
+#motion-hint[data-motion="nod"]  .mh__arrow { animation: mh-y 0.9s ease-in-out infinite; }
+#motion-hint[data-motion="up"]   .mh__arrow { animation: mh-up 1.1s ease-in-out infinite; }
+#motion-hint[data-motion="down"] .mh__arrow { animation: mh-down 1.3s ease-in-out infinite; }
+
+@keyframes mh-x {
+  0%, 100% { transform: translateX(-4px); }
+  50%      { transform: translateX(4px); }
+}
+@keyframes mh-y {
+  0%, 100% { transform: translateY(-3px); }
+  50%      { transform: translateY(3px); }
+}
+@keyframes mh-up {
+  0%   { transform: translateY(4px); }
+  70%  { transform: translateY(-4px); }
+  100% { transform: translateY(4px); }
+}
+@keyframes mh-down {
+  0%   { transform: translateY(-4px); }
+  70%  { transform: translateY(4px); }
+  100% { transform: translateY(-4px); }
 }
 
 #holdbar {
@@ -1125,6 +1171,7 @@ body {
   #dialog { margin: 10px 0 8px; }
   .dlg__ask { font-size: 15.5px; padding-left: 11px; }
   .sent { padding: 2px 9px; font-size: 12px; }
+  #motion-hint { font-size: 12px; padding: 6px 10px; gap: 7px; }
 
   .replay { margin-bottom: 20px; }
   .replay__row { font-size: 13px; padding: 9px 0; }

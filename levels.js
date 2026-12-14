@@ -65,6 +65,19 @@ export const LEVELS = [
       { gesture: pick('five', 'L3'), ask: '今天先去五楼抽血，可以吗？', say: '可以，五楼' },
     ],
   },
+  {
+    id: 'L4',
+    title: '第四关 · 说完再道别',
+    scene: '四个动作词：请、慢慢、谢谢、再见',
+    // 这一关和前几关不同：词义不在手型里，在"手怎么动"里
+    tip: '这一关考动作：手型只要大致对，动作做到位才算过',
+    steps: [
+      { gesture: pick('please', 'L4'), ask: '下一位，请进——您这边坐。', say: '请' },
+      { gesture: pick('slow', 'L4'), ask: '有点疼是吧？慢慢说，不着急。', say: '慢慢来' },
+      { gesture: pick('thanks', 'L4'), ask: '药取好了，回去按时吃。', say: '谢谢' },
+      { gesture: pick('bye', 'L4'), ask: '有问题随时来复查。', say: '再见' },
+    ],
+  },
 ];
 
 // ── 进度存档：真正读写交给 storage.js，这里只补一个"最多几关"的上限

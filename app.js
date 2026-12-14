@@ -4,6 +4,7 @@ import { scoreOf, isMatch, TOLERANCE } from './match.js';
 import { LEVELS, loadProgress, saveProgress } from './levels.js';
 import { loadProfile, saveProfile, loadMuted, saveMuted } from './storage.js';
 import { attachTo } from './camera.js';
+import { createTrace, resetTrace, pushTrace, motionProgress } from './motion.js';
 
 const video = document.getElementById('video');
 const canvas = document.getElementById('canvas');
@@ -52,9 +53,16 @@ let passing = false;     // 已经过关，防止重复触发
 let switching = false;   // 正在切关的短暂锁定
 let transcript = [];     // 本次进游戏后说过的问答，结算页原样回放
 
+// ── 动作词专用：一条 1.6 秒的掌心轨迹 + 平滑后的动作完成度
+const trace = createTrace();
+let motionPct = 0;
+window.__trace = trace;      // 控制台可实时看轨迹，调阈值时用
+
 // 进度和过关标记一起清掉
 function resetHold() {
   holdMs = 0;
+  motionPct = 0;
+  resetTrace(trace);
   BAR_EL.style.width = '0%';
   passing = false;
 }
@@ -159,11 +167,26 @@ function setTarget(level, wordIdx) {
   taskNameEl.textContent = '比出：' + currentGesture.name;
   refreshLevelUI();
   paintSentence();
+  paintMotionHint();
 
   scoreSmooth = 0;
   scoreEl.textContent = '0%';
   resetHold();
   FLASH_EL.textContent = '';
+}
+
+// 动作词要额外告诉用户"怎么动"：手型图能画出来，动作画不出来，只能写 + 一个动箭头
+function paintMotionHint() {
+  const box = document.getElementById('motion-hint');
+  if (!currentGesture || !currentGesture.motion) {
+    box.hidden = true;
+    return;
+  }
+
+  box.dataset.motion = currentGesture.motion;                     // CSS 按它选箭头动画方向
+  document.getElementById('mh-arrow').textContent = currentGesture.arrow || '↔';
+  document.getElementById('mh-text').textContent = currentGesture.how || '';
+  box.hidden = false;
 }
 
 // 本关的词全过了：记进度，然后交给结算页展示
@@ -299,7 +322,7 @@ rolePillsEl.addEventListener('click', (e) => {
   paintPills();
 });
 
-// ── 三关预览：让用户进游戏前就知道"今天要学什么"
+// ── 关卡预览：让用户进游戏前就知道"今天要学什么"
 function renderLevels() {
   const p = loadProgress();
   lvListEl.innerHTML = '';
@@ -615,7 +638,7 @@ function renderFinish() {
   document.getElementById('finish-title').textContent = '你已学会 ' + learnedCount() + ' 个手势';
   document.getElementById('finish-sub').textContent = '这足够完成一次挂号、问路这样的简单对话。';
   document.getElementById('finish-extra').textContent = isLast
-    ? '三关全部通过。可以挑一关再练一遍，也可以去了解一下身边的聋人协会。'
+    ? '四关全部通过。可以挑一关再练一遍，也可以去了解一下身边的聋人协会。'
     : '已解锁下一关：' + LEVELS[levelIndex + 1].title;
   document.getElementById('btn-restart').textContent = isLast ? '再练一遍' : '进入下一关';
 
@@ -883,6 +906,7 @@ function loop() {
     const hand = res.landmarks && res.landmarks[0];
     if (hand) {
       drawHand(hand);
+      pushTrace(trace, now, hand);   // 动作词要用：这一帧的掌心位置入轨迹
 
       const features = handFeatures(hand);
       const current = Array.from(features.values);   // 拷一份，values 是复用缓冲
@@ -895,39 +919,10 @@ function loop() {
       scoreSmooth = scoreSmooth * 0.8 + instant * 0.2;
       scoreEl.textContent = Math.round(scoreSmooth) + '%';
 
-      // ── 稳住 1 秒才算过
-      if (switching) {
-        // 过关过场的那 900ms 里冻结进度，别让进度条抽一下
-      } else if (isMatch(feat, currentGesture.finger)) {
-        holdMs += dt;
-        BAR_EL.style.width = Math.min(holdMs / HOLD_MS, 1) * 100 + '%';
-
-        if (holdMs >= HOLD_MS && !passing) {
-          passing = true;
-          showFlash('通过 ✓ ' + currentGesture.name, true);
-          playPassSound();
-          BAR_EL.style.width = '100%';     // 定格在满格上给人一点反馈
-
-          // 记下这一轮问答，结算页要把整段对话回放出来
-          const step = stepsOf(levelIndex)[wordIndex];
-          transcript.push({ ask: step.ask, say: step.say });
-
-          switching = true;                // 锁住，这 900ms 内不许再触发
-          setTimeout(() => {
-            switching = false;
-            // 这一关还有问答就切下一轮，没有就结算这一关
-            if (wordIndex + 1 < stepsOf(levelIndex).length) {
-              setTarget(levelIndex, wordIndex + 1);
-            } else {
-              finishLevel();
-            }
-          }, 900);
-        }
+      if (currentGesture.motion) {
+        judgeMotion(feat);      // 动作词：手型只当入场资格，过不过关看动作
       } else {
-        // 手势不对：回落速度是上涨的两倍，做错了马上看得见
-        holdMs = Math.max(0, holdMs - dt * 2);
-        BAR_EL.style.width = Math.min(holdMs / HOLD_MS, 1) * 100 + '%';
-        if (holdMs === 0 && FLASH_EL.textContent) showFlash('', true);
+        judgeStatic(feat, dt);  // 静态词：稳住 1 秒才算过
       }
 
       if (now - hudAt > 50) {          // 20fps 刷新即可，省得每帧都动 DOM
@@ -947,6 +942,61 @@ function loop() {
   }
 
   requestAnimationFrame(loop);
+}
+
+// ── 静态手势：保持 1 秒
+function judgeStatic(feat, dt) {
+  if (switching) return;    // 过关过场的那 900ms 里冻结进度，别让进度条抽一下
+
+  if (isMatch(feat, currentGesture.finger)) {
+    holdMs += dt;
+    BAR_EL.style.width = Math.min(holdMs / HOLD_MS, 1) * 100 + '%';
+    if (holdMs >= HOLD_MS && !passing) passStep();
+  } else {
+    // 手势不对：回落速度是上涨的两倍，做错了马上看得见
+    holdMs = Math.max(0, holdMs - dt * 2);
+    BAR_EL.style.width = Math.min(holdMs / HOLD_MS, 1) * 100 + '%';
+    if (holdMs === 0 && FLASH_EL.textContent) showFlash('', true);
+  }
+}
+
+// ── 动作词：把最近 1.6 秒的轨迹交给 motion.js 算"做到几成"
+// 手型大致对（≥60 分）才认这份动作，否则挥得再漂亮也不算——不然"挥手"和
+// "擦桌子"在轨迹上没区别。做到 100% 直接过，不需要再稳住一秒。
+function judgeMotion(feat) {
+  if (switching) return;
+
+  const gateOk = scoreOf(feat, currentGesture.finger) >= 60;
+  const { progress } = motionProgress(trace, currentGesture.motion);
+
+  // 动作是连续做出来的，跟得太慢会来不及点亮，所以新值权重给到 0.45
+  motionPct = motionPct * 0.55 + (gateOk ? progress : 0) * 0.45;
+  BAR_EL.style.width = Math.round(motionPct * 100) + '%';
+
+  if (motionPct >= 0.97 && !passing) passStep();
+}
+
+// 一轮过掉：亮提示、记对话、900ms 后切下一轮或结算
+function passStep() {
+  passing = true;
+  showFlash('通过 ✓ ' + currentGesture.name, true);
+  playPassSound();
+  BAR_EL.style.width = '100%';     // 定格在满格上给人一点反馈
+
+  // 记下这一轮问答，结算页要把整段对话回放出来
+  const step = stepsOf(levelIndex)[wordIndex];
+  transcript.push({ ask: step.ask, say: step.say });
+
+  switching = true;                // 锁住，这 900ms 内不许再触发
+  setTimeout(() => {
+    switching = false;
+    // 这一关还有问答就切下一轮，没有就结算这一关
+    if (wordIndex + 1 < stepsOf(levelIndex).length) {
+      setTarget(levelIndex, wordIndex + 1);
+    } else {
+      finishLevel();
+    }
+  }, 900);
 }
 
 function drawHand(points) {
