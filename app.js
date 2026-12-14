@@ -293,6 +293,10 @@ function renderLevels() {
     no.className = 'lv__no';
     no.textContent = level.title.split(' · ')[0];        // "第一关"
 
+    const scene = document.createElement('p');
+    scene.className = 'lv__scene';
+    scene.textContent = level.scene || '';
+
     const words = document.createElement('p');
     words.className = 'lv__words';
     level.gestures.forEach((g) => {
@@ -305,7 +309,7 @@ function renderLevels() {
     state.className = 'lv__state';
     state.textContent = cleared ? '已通过' : current ? '正在学' : '还没解锁';
 
-    li.append(no, words, state);
+    li.append(no, scene, words, state);
     lvListEl.appendChild(li);
   });
 }

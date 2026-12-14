@@ -14,5 +14,6 @@ export const GESTURES = [
   { id: 'two',     name: '二',             finger: [0, 1, 1, 0, 0] },
   { id: 'three',   name: '三',             finger: [0, 1, 1, 1, 0] },
   { id: 'four',    name: '四',             finger: [0, 1, 1, 1, 1] },
-  { id: 'thumbup', name: '点赞（竖拇指）', finger: [1, 0, 0, 0, 0] },
+  // 竖大拇指：中国手语里表示"好 / 可以 / 行"，同一个手型在门诊里就是"可以"
+  { id: 'thumbup', name: '好（竖大拇指）', finger: [1, 0, 0, 0, 0] },
 ];
