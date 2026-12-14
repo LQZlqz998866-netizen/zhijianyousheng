@@ -1,0 +1,6 @@
+# workbuddy 的工作记录，不要进公开仓库
+.workbuddy/
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>指尖有声</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>指尖有声</h1>
+  <button id="btn-mute" type="button" aria-label="静音开关">🔊</button>
+  <div id="levelbar">
+    <span id="level-title">第一关</span>
+    <span id="level-dots"></span>
+  </div>
+  <div id="task">
+    <span id="task-name">比出：一（伸食指）</span>
+    <b id="score">0%</b>
+  </div>
+  <div id="holdbar"><em></em></div>
+  <p id="flash"></p>
+  <p id="status">正在启动…</p>
+  <div class="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="canvas"></canvas>
+    <div id="hud"></div>
+    <div id="overlay">
+      <div class="overlay-box">
+        <span class="ov-spin"></span>
+        <p id="overlay-text">正在打开摄像头…</p>
+        <p id="overlay-hint"></p>
+      </div>
+    </div>
+  </div>
+  <div id="finish" hidden>
+    <div class="finish-card">
+      <h2 id="finish-title">全部通关</h2>
+      <p id="finish-sub"></p>
+      <button id="btn-restart">再来一次</button>
+    </div>
+  </div>
+  <p class="note">教学简化版：当前识别手型级动作，完整手语含双手配合与运动轨迹。</p>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
