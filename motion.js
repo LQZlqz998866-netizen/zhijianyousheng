@@ -26,8 +26,8 @@ const KEEP_MS = 1600;      // 轨迹窗口：短了数不出两次摆，长了�
 const NEED = {
   wave:  { amp: 0.85, swings: 3 },   // 挥手：左右摆，每次幅度 ≥ 0.85 掌宽
   nod:   { amp: 0.22, swings: 3 },   // 拇指点头：拇指上下点，幅度小很多
-  down:  { travel: 1.50 },           // 手往下压 ≥ 1.5 掌宽
-  up:    { travel: 1.50 },           // 手往上抬 ≥ 1.5 掌宽
+  down:  { travel: 3.2 },            // 手往下压：净位移 ≥ 3.2 掌宽（约画面高度的 1/5）
+  up:    { travel: 3.2 },            // 手往上抬：净位移 ≥ 3.2 掌宽
 };
 
 export function createTrace() {
@@ -120,18 +120,43 @@ export function countSwings(vals, amp) {
   return swings;
 }
 
-// 沿某个方向走了多少（掌宽）：从窗口里最靠后的位置往回量，中途折返会扣掉
-function travel(vals) {
-  if (vals.length < 2) return 0;
-  const last = vals[vals.length - 1];
+// 沿某个方向走了多少：只认"起点 → 终点"的净位移，来回抖不算数
+// （以前用 max-min 的跨度，手在原地上下抖也会把跨度撑满，太容易误触发）
+function travel(vals, kind) {
+  if (vals.length < 2) return null;
+
   let lo = Infinity;
   let hi = -Infinity;
   for (const v of vals) {
     if (v < lo) lo = v;
     if (v > hi) hi = v;
   }
-  // 下压：末位要接近最高点（画面 y 向下增大）；上抬：末位要接近最低点
-  return { span: hi - lo, last, hi, lo };
+
+  const first = vals[0];
+  const last = vals[vals.length - 1];
+  const span = hi - lo;
+
+  // 沿途总路程：用来判断"是不是一路走过去的"
+  let path = 0;
+  for (let i = 1; i < vals.length; i++) path += Math.abs(vals[i] - vals[i - 1]);
+
+  // 画面 y 向下增大：下压看末位比起点大多少，上抬反之
+  const net = kind === 'down' ? last - first : first - last;
+
+  return { net, span, path, last, hi, lo };
+}
+
+// 三点平滑：真机关键点每帧都有一点点抖，不平滑的话"路程"会被噪声撑长，
+// 真的下压也会因为 straight 不够而被判成"原地抖"。
+function smooth3(vals) {
+  if (vals.length < 3) return vals;
+  const out = new Array(vals.length);
+  out[0] = vals[0];
+  out[vals.length - 1] = vals[vals.length - 1];
+  for (let i = 1; i < vals.length - 1; i++) {
+    out[i] = (vals[i - 1] + vals[i] + vals[i + 1]) / 3;
+  }
+  return out;
 }
 
 /**
@@ -158,16 +183,20 @@ export function motionProgress(trace, kind) {
   }
 
   if (kind === 'down' || kind === 'up') {
-    const ys = trace.map((p) => p.y / p.s);
-    const { span, last, hi, lo } = travel(ys);
-    if (span < 1e-6) return empty;
+    const ys = smooth3(trace.map((p) => p.y / p.s));
+    const t = travel(ys, kind);
+    if (!t || t.span < 1e-6 || t.net <= 0) return empty;
 
-    // 必须"走走停停到最后"：起点和终点要各在一端，否则只是抖了一下
-    const atEnd = kind === 'down' ? hi - last : last - lo;
-    const tidy = atEnd <= span * 0.35;               // 末位接近终点
+    // 末位必须停在终点那一端，防止"压到一半又抬回"被算成压完
+    const atEnd = kind === 'down' ? t.hi - t.last : t.last - t.lo;
+    const tidy = atEnd <= t.span * 0.3;
+
+    // 还得是"一路压下去"：来回抖的路程很长、净位移却很小，这种不算
+    const straight = t.path > 1e-6 ? t.net / t.path : 0;
+
     const need = NEED[kind].travel;
-    const progress = tidy ? Math.min(1, span / need) : 0;
-    return { progress, swings: 0, detail: span };
+    const progress = tidy && straight >= 0.55 ? Math.min(1, t.net / need) : 0;
+    return { progress, swings: 0, detail: t.net };
   }
 
   return empty;
